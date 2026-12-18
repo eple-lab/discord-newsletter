@@ -1,0 +1,61 @@
+# 실행 방법
+
+## 1. 처음 준비 (로컬, Windows)
+1. uv가 있어야 한다(`uv --version`). Python은 uv가 3.12를 받아 쓴다.
+2. 의존성 설치:
+   ```powershell
+   uv sync
+   ```
+3. 환경변수 파일 만들기:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   `.env`에 채울 값([03-llm-providers.md](03-llm-providers.md) 6절):
+   - `LLM_PROVIDER=claude_cli` (로컬 개발, 비우면 이것) / `anthropic` / `google`
+   - 고른 프로바이더의 키 (`claude_cli`는 키 없음, 이 PC의 Claude Code 로그인 사용)
+   - `DISCORD_WEBHOOK_URL` (실제로 보낼 때만)
+   - `DRY_RUN`은 비워 두면 보내지 않는다.
+
+## 2. 실행
+| 하고 싶은 것 | 명령 |
+| --- | --- |
+| 테스트 | `uv run pytest -q` |
+| 시험 실행 (보내지 않음) | `uv run python -m newsletter` (`DRY_RUN`이 비었거나 1) |
+| 실제 발행 | `.env`의 `DRY_RUN=0` 후 같은 명령 |
+| 기간 바꾸기 | `config/newsletter.toml`의 `[run] hours` |
+
+출력 끝에 단계별 로그가 나온다. 예(2026-12-18 실제 dry-run):
+```
+▶ LLM  claude_cli · sonnet
+① 수집   최근 24시간 · 63건 · 6.0초
+② 선별   63 → 예선 16 → 5건 · 21.7초
+③ 작성   AI타임스 · 요약 300자   (기사마다 한 줄)
+④ 검수   5 → 5건 · 24.3초
+⑤ 발행   5건 · dry-run · 0.0초
+```
+
+## 3. GitHub Actions
+1. 저장소 Settings → Secrets and variables → Actions
+   - **Secrets**: `ANTHROPIC_API_KEY` 또는 `GEMINI_API_KEY`, `DISCORD_WEBHOOK_URL`
+   - **Variables**: `LLM_PROVIDER` (`anthropic` 또는 `google`, 없으면 `anthropic`), 선택 `LLM_MODEL`
+2. Actions 탭 → `매일 브리핑` → Run workflow (처음에는 `dry_run` 켠 채로) → 로그의 "LLM 프로바이더 = …" 줄과 ①~⑤ 확인.
+3. 문제없으면 `dry_run`을 끄고 다시 실행 → Discord 확인.
+4. 이후 매일 07:30 KST(UTC 22:30) 자동 실행. GitHub 예약 실행은 몇 분~한 시간 늦을 수 있다.
+5. 공개 저장소는 60일 동안 활동이 없으면 예약 실행이 꺼질 수 있다. Actions 탭에서 다시 켠다.
+
+## 4. 문제가 생겼을 때
+| 증상 | 볼 곳 |
+| --- | --- |
+| `LLM_PROVIDER`를 바꿨는데 반영이 안 됨 | 실행 전에 `.env`를 저장했는지 (2026-12-18 1차 발행 실패 원인) |
+| `ANTHROPIC_API_KEY가 없습니다` 등 | 고른 프로바이더의 키 |
+| `응답 없음 [소스]` | 그 소스의 피드 주소가 바뀌었는지 브라우저로 확인 |
+| `Discord 전송 실패 (상태 코드 401/404)` | 웹훅이 지워졌거나 주소가 틀림 → 새로 만들기 |
+| 아침에 카드가 안 옴 | Actions 탭의 실행 기록(빈 날도 카드가 가므로, 안 왔으면 실행이 멈춘 것) |
+| `보안 경고 n건` | 로그의 보안 줄, 로컬은 `logs/security-YYYYMMDD.jsonl` |
+
+## 5. 실행 기록
+| 날짜 | 프로바이더 | 모드 | 결과 |
+| --- | --- | --- | --- |
+| 2026-12-18 | claude_cli / sonnet | dry-run | 수집 63 → 예선 16 → 선별 5 → 작성 5 → 검수 5. 실패 소스 0, 보안 경고 0. 중첩 스키마(`Shortlist`)도 CLI로 통과 |
+| 2026-12-18 | claude_cli / sonnet | 실제 발행 (1차) | 실패: `LLM_PROVIDER`가 비어 있음. 실행(14:29:56)이 `.env` 저장(14:30:04)보다 먼저였음. 보낸 것 없음 |
+| 2026-12-18 | claude_cli / sonnet | 실제 발행 (2차) | 성공: 63 → 16 → 5 → 5 → **검수 4** → 4건 보냄. 불합격 1건: 받은 요약이 문장 중간에서 끊겼는데 브리핑이 끊긴 뒷부분을 단정함 → 검수가 실제로 잡음 |
