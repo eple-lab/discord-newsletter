@@ -1,0 +1,101 @@
+"""기사·선별·브리핑·검수·보안 이벤트의 pydantic 모델.
+
+하는 일
+1. Article, RawArticle, Pick, Shortlist, Draft, Briefing, Verdict, Finding, SecurityEvent, RunInfo를 정의한다.
+2. 다른 계층을 가져오지 않는다(순수 모델). 네트워크·LLM 호출도 하지 않는다.
+
+근거: docs/02-enterprise-architecture.md 3.1~3.2 · D-0002
+
+이력
+2026-12-18  eple  처음 작성 — 도메인 모델
+2026-12-18  eple  RunInfo에 security_details 추가 (D-0006 보완)
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class RawArticle(BaseModel):
+    """소스가 돌려준 가공 전 기사. html은 태그를 지우기 전의 원본이다."""
+
+    title: str
+    url: str
+    source: str
+    at: datetime
+    html: str = ""
+
+
+class Article(BaseModel):
+    """검사·정리를 마친 기사 한 건. at은 UTC aware."""
+
+    title: str
+    url: str
+    source: str
+    at: datetime
+    summary: str
+
+
+class Pick(BaseModel):
+    """선별에서 고른 기사 한 건에 대해 LLM이 채우는 칸."""
+
+    index: int = Field(description="후보 목록에서의 번호")
+    reason: str = Field(description="왜 골랐는지 한 문장")
+    event: str = Field(description="이 기사가 다루는 사건을 짧은 이름으로. 같은 사건이면 같은 이름")
+
+
+class Shortlist(BaseModel):
+    """고른 기사 여러 건."""
+
+    picks: list[Pick]
+
+
+class Draft(BaseModel):
+    """작성 단계에서 LLM이 채우는 세 칸."""
+
+    headline: str = Field(description="20자 내외의 한국어 헤드라인")
+    summary: str = Field(description="받은 요약의 내용을 한국어 한두 문장으로. ~합니다체, 과장 없이 건조하게")
+    why: str = Field(description="국내 개발팀에게 왜 중요한지 한국어 한 문장")
+
+
+class Briefing(Article):
+    """기사 + 브리핑 세 칸. summary는 새로 쓴 한국어 요약으로 바뀌고 원본은 given에 남는다."""
+
+    rank: int = 0
+    given: str
+    headline: str
+    why: str
+
+
+class Verdict(BaseModel):
+    """검수 결과."""
+
+    ok: bool = Field(description="브리핑이 받은 요약에 근거하면 true")
+    problems: list[str] = Field(description="받은 요약에 근거가 없는 부분. 없으면 빈 목록")
+
+
+class Finding(BaseModel):
+    """보안 탐지 결과 한 건(방식 + 발견한 문장)."""
+
+    method: str
+    snippet: str
+
+
+class SecurityEvent(BaseModel):
+    """보안 로그 한 줄."""
+
+    url: str
+    time: str
+    snippet: str
+    method: str
+    source: str
+
+
+class RunInfo(BaseModel):
+    """발행 카드 머리말에 보여 줄 실행 정보."""
+
+    provider: str
+    model: str
+    security_warnings: int = 0
+    security_details: list[str] = Field(default_factory=list)  # "[소스] 방식 · 문장 일부"

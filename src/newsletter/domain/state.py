@@ -1,0 +1,40 @@
+"""LangGraph가 노드 사이에 주고받는 State 정의.
+
+하는 일
+1. BriefState(TypedDict)와 리듀서를 정의한다. 이어 붙이는 칸은 drafted, log, security_events뿐이다.
+2. 초기값 helper(initial_state)를 둔다. 노드 로직은 두지 않는다.
+
+근거: docs/02-enterprise-architecture.md 3.3 · D-0001
+
+이력
+2026-12-18  eple  처음 작성 — State 정의
+"""
+from __future__ import annotations
+
+import operator
+from typing import Annotated, TypedDict
+
+from newsletter.domain.models import Article, Briefing
+
+
+class BriefState(TypedDict):
+    hours: int
+    collected: list[Article]
+    picked: list[Article]
+    drafted: Annotated[list[Briefing], operator.add]
+    verified: list[Briefing]
+    log: Annotated[list[str], operator.add]
+    security_events: Annotated[list[dict], operator.add]
+
+
+def initial_state(hours: int) -> BriefState:
+    """실행을 시작할 때 넣는 State."""
+    return {
+        "hours": hours,
+        "collected": [],
+        "picked": [],
+        "drafted": [],
+        "verified": [],
+        "log": [],
+        "security_events": [],
+    }

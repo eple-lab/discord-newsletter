@@ -1,0 +1,75 @@
+"""진입점: 설정 검증 → LLM 만들기 → 그래프 실행 → 로그 출력.
+
+하는 일
+1. .env를 읽고(없어도 됨) 설정을 검증한 뒤 LLM 클라이언트를 만든다. 첫 줄에 "▶ LLM  <provider> · <model>"을 출력한다.
+2. 소스·발행기를 만들어 그래프를 실행하고, 단계별 로그를 출력한다.
+3. 설정·LLM·발행 오류는 한국어 한 줄(비밀값 없음)로 알리고 종료 코드 1로 끝낸다.
+
+근거: docs/02-enterprise-architecture.md 2.2 · D-0005, D-0010
+
+이력
+2026-12-18  eple  처음 작성 — 진입점
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from newsletter.config.settings import ConfigError, load_settings
+from newsletter.domain.state import initial_state
+from newsletter.graph.builder import Dependencies, build_graph
+from newsletter.llm.base import LLMError
+from newsletter.llm.factory import create_client
+from newsletter.publishers.base import PublishError
+from newsletter.publishers.discord import DiscordPublisher
+from newsletter.security.audit_log import AuditLog
+from newsletter.sources.base import make_http_get
+from newsletter.sources.hf_papers import HfPapersSource
+from newsletter.sources.rss import RssSource
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m newsletter",
+        description="AI 뉴스레터 에이전트: 수집 → 선별 → 작성 → 검수 → 발행(Discord). "
+                    "설정은 환경변수(.env)와 config/newsletter.toml.")
+    parser.add_argument("--hours", type=int, default=None, help="최근 몇 시간의 기사를 모을지 (기본: 설정 파일 값)")
+    args = parser.parse_args(argv)
+
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
+    load_dotenv()
+
+    try:
+        settings = load_settings()
+        llm = create_client(settings.provider, settings.model_override, os.environ)
+        print(f"▶ LLM  {llm.provider} · {llm.model}", flush=True)
+        cfg = settings.newsletter
+        get = make_http_get(cfg.user_agent, cfg.timeout_seconds)
+        sources = [RssSource(r.name, r.url, get) for r in cfg.rss]
+        sources.append(HfPapersSource(get, cfg.hf_limit, cfg.hf_min_upvotes))
+        deps = Dependencies(
+            sources=sources, llm=llm,
+            publisher=DiscordPublisher(settings.webhook_url, settings.dry_run),
+            audit=AuditLog(REPO_ROOT / "logs"), config=cfg)
+        result = build_graph(deps).invoke(initial_state(args.hours or cfg.hours))
+    except (ConfigError, LLMError, PublishError) as e:
+        print(f"오류: {e}", file=sys.stderr)
+        return 1
+
+    for line in result["log"]:
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

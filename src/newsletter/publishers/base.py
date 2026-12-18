@@ -1,0 +1,27 @@
+"""Publisher 포트와 발행 오류.
+
+하는 일
+1. Publisher Protocol(publish(day, briefings, info) -> 실제로 보냈는지)과 PublishError를 정의한다.
+2. 구체 발행처(Discord 등)는 가져오지 않는다.
+
+근거: docs/02-enterprise-architecture.md 2.3 · D-0010
+
+이력
+2026-12-18  eple  처음 작성 — 발행 포트
+"""
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Protocol
+
+from newsletter.domain.models import Briefing, RunInfo
+
+
+class PublishError(Exception):
+    """발행에 실패했을 때. 메시지에 웹훅 주소를 넣지 않는다."""
+
+
+class Publisher(Protocol):
+    def publish(self, day: str, briefings: Sequence[Briefing], info: RunInfo) -> bool:
+        """실제로 보냈으면 True, dry-run이라 보내지 않았으면 False."""
+        ...

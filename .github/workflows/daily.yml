@@ -1,0 +1,36 @@
+name: 매일 브리핑
+
+on:
+  schedule:
+    - cron: "30 22 * * *"        # 세계 표준시 22:30 = 한국 시간 07:30
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "보내지 않고 로그만 남기기"
+        type: boolean
+        default: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: 사용할 LLM 프로바이더 확인 (비밀값 없음)
+        run: echo "LLM 프로바이더 = ${LLM_PROVIDER}, 모델 = ${LLM_MODEL:-기본값}, DRY_RUN = ${DRY_RUN}"
+        env:
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'anthropic' }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run && '1' || '0') || '0' }}
+      - run: uv run python -m newsletter
+        env:
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'anthropic' }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run && '1' || '0') || '0' }}

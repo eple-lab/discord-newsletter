@@ -1,0 +1,42 @@
+# 뉴스레터 설정 (비밀값 없음). 소스·기준·숫자는 여기서만 고친다.
+
+[run]
+hours = 24            # 최근 몇 시간의 기사를 모을지
+min_summary = 60      # 받은 요약이 이보다 짧으면 브리핑을 쓰지 않는다
+
+[http]
+user_agent = "Mozilla/5.0 (compatible; discord-newsletter/0.1; +https://github.com/eple-lab/discord-newsletter)"
+timeout_seconds = 20
+
+[select]
+batch = 40            # 예선에서 한 번에 비교할 기사 수
+pass = 8              # 예선 묶음마다 통과시킬 기사 수
+target = 5            # 최종으로 고를 기사 수
+criteria = """독자는 AI를 실제 제품에 붙이는 국내 개발팀입니다.
+- 이번 주 일하는 방식이 바뀔 만한가
+- 지금 쓰는 도구와 API의 가격, 한도, 정책이 실제로 변했나
+버릴 것: 발표 예정이나 로드맵만 있는 소식, 업무 협약, 투자 유치, 수상 같은 홍보성 소식"""
+
+[[rss]]
+name = "OpenAI"
+url = "https://openai.com/blog/rss.xml"
+
+[[rss]]
+name = "Google AI"
+url = "https://blog.google/technology/ai/rss/"
+
+[[rss]]
+name = "TechCrunch"
+url = "https://techcrunch.com/category/artificial-intelligence/feed/"
+
+[[rss]]
+name = "The Verge"
+url = "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
+
+[[rss]]
+name = "AI타임스"
+url = "https://www.aitimes.com/rss/allArticle.xml"
+
+[hf_papers]
+limit = 50
+min_upvotes = 10

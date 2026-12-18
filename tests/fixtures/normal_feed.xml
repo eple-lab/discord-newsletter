@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+<title>정상 피드</title>
+<link>https://example.com/</link>
+<description>정상 샘플</description>
+<item>
+<title>With content field</title>
+<link>https://example.com/a?utm_source=x&amp;idxno=1</link>
+<pubDate>Thu, 17 Dec 2026 09:00:00 GMT</pubDate>
+<description>Short summary field text.</description>
+<content:encoded><![CDATA[<p>Content field intro with <b>bold</b> text &amp; more.</p>]]></content:encoded>
+</item>
+<item>
+<title>Without content field</title>
+<link>https://example.com/b</link>
+<pubDate>Thu, 17 Dec 2026 10:00:00 GMT</pubDate>
+<description><![CDATA[<p>Only summary field text here.</p>]]></description>
+</item>
+<item>
+<title>Empty content field</title>
+<link>https://example.com/c</link>
+<pubDate>Thu, 17 Dec 2026 11:00:00 GMT</pubDate>
+<description>Fallback to summary when content is blank.</description>
+<content:encoded><![CDATA[   ]]></content:encoded>
+</item>
+<item>
+<title>No zone date</title>
+<link>https://example.com/d</link>
+<pubDate>2026-12-18 10:00:00</pubDate>
+<description>Date without a time zone is read as KST.</description>
+</item>
+<item>
+<title>No date item</title>
+<link>https://example.com/e</link>
+<description>No date, must be dropped.</description>
+</item>
+</channel>
+</rss>
